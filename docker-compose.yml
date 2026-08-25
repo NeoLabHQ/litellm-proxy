@@ -6,8 +6,40 @@ services:
       - "4000:4000"
     env_file:
       - .env
+    environment:
+      # LiteLLM needs Postgres for the Admin UI, virtual keys and spend logs.
+      # Override DATABASE_URL in .env to point at an external/managed Postgres.
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-litellm}:${POSTGRES_PASSWORD:-litellm}@postgres:5432/${POSTGRES_DB:-litellm}}
+    depends_on:
+      postgres:
+        condition: service_healthy
     volumes:
       - ./config.yaml:/app/config.yaml:ro
-      - ./custom_auth.py:/app/custom_auth.py:ro
       - ./request_transformer.py:/app/request_transformer.py:ro
     restart: unless-stopped
+
+  postgres:
+    # Pinned — bumping the major version requires a dump/restore of the volume.
+    image: postgres:16.15-alpine
+    container_name: litellm-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-litellm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-litellm}
+      POSTGRES_DB: ${POSTGRES_DB:-litellm}
+    # No `ports:` on purpose — only the litellm service talks to Postgres, and it
+    # does so over the compose network by service name. Publishing 5432 would
+    # expose the DB (default password included) to the host and, on most Docker
+    # setups, past the host firewall. Use `docker compose exec postgres psql` for
+    # ad-hoc access.
+    volumes:
+      - litellm-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-litellm} -d ${POSTGRES_DB:-litellm}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  litellm-postgres-data:

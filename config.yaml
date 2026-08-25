@@ -1,35 +1,35 @@
 model_list:
   # GLM models via ZAI
-  - model_name: glm
-    litellm_params:
-      model: anthropic/glm-5
-      api_key: os.environ/ZAI_API_KEY
-      api_base: https://api.z.ai/api/anthropic
-      merge_reasoning_content_in_choices: true
+  # - model_name: glm
+  #   litellm_params:
+  #     model: anthropic/glm-5
+  #     api_key: os.environ/ZAI_API_KEY
+  #     api_base: https://api.z.ai/api/anthropic
+  #     merge_reasoning_content_in_choices: true
 
-  - model_name: glm-fast
-    litellm_params:
-      model: anthropic/glm-5-air
-      api_key: os.environ/ZAI_API_KEY
-      api_base: https://api.z.ai/api/anthropic
-      merge_reasoning_content_in_choices: true
+  # - model_name: glm-fast
+  #   litellm_params:
+  #     model: anthropic/glm-5-air
+  #     api_key: os.environ/ZAI_API_KEY
+  #     api_base: https://api.z.ai/api/anthropic
+  #     merge_reasoning_content_in_choices: true
 
-  # OpenRouter models
-  - model_name: openrouter
-    litellm_params:
-      model: openai/qwen/qwen3.6-plus:free
-      api_key: os.environ/OPENROUTER_API_KEY
-      api_base: https://openrouter.ai/api/v1
-      merge_reasoning_content_in_choices: true
+  # # OpenRouter models
+  # - model_name: openrouter
+  #   litellm_params:
+  #     model: openai/qwen/qwen3.6-plus:free
+  #     api_key: os.environ/OPENROUTER_API_KEY
+  #     api_base: https://openrouter.ai/api/v1
+  #     merge_reasoning_content_in_choices: true
 
-  # Kimi K2.5 models via Anthropic-compatible API
-  - model_name: kimi
-    litellm_params:
-      model: anthropic/kimi-for-coding
-      api_key: os.environ/KIMI_API_KEY
-      api_base: https://api.kimi.com/coding
-      extra_headers:
-        x-api-key: os.environ/KIMI_API_KEY
+  # # Kimi K2.5 models via Anthropic-compatible API
+  # - model_name: kimi
+  #   litellm_params:
+  #     model: anthropic/kimi-for-coding
+  #     api_key: os.environ/KIMI_API_KEY
+  #     api_base: https://api.kimi.com/coding
+  #     extra_headers:
+  #       x-api-key: os.environ/KIMI_API_KEY
 
   # Claude models via Claude Code OAuth (wildcard - all other Anthropic models)
   - model_name: anthropic/*
@@ -37,21 +37,29 @@ model_list:
       model: anthropic/*
 
 litellm_settings:
-  master_key: os.environ/LITELLM_MASTER_KEY
   drop_params: true
   modify_params: true
   turn_off_message_logging: true
-  disable_spend_logs: true
   callbacks:
     - request_transformer.request_transformer
 
-router_settings:
-  fallbacks:
-    - "claude-*": ["glm"]
-    - "claude-*-*": ["glm"]
-    - "anthropic/*": ["glm"]
-    - "anthropic/claude-haiku-*": ["glm-fast"]
+# router_settings:
+#   fallbacks:
+#     - "claude-*": ["glm"]
+#     - "claude-*-*": ["glm"]
+#     - "anthropic/*": ["glm"]
+#     - "anthropic/claude-haiku-*": ["glm-fast"]
 
 general_settings:
+  # LiteLLM reads master_key from here (or the LITELLM_MASTER_KEY env var).
+  # It is the Admin UI password and the root credential for /key/* management.
+  master_key: os.environ/LITELLM_MASTER_KEY
+  # Keep serving traffic if Postgres is down (virtual keys fall back to cache).
   allow_requests_on_db_unavailable: true
-  custom_auth: custom_auth.static_token_auth
+  # Write spend logs so the UI Usage/Logs pages populate. Read from
+  # general_settings, not litellm_settings.
+  disable_spend_logs: false
+  # Models stay declared in this file, not in the DB — config.yaml is the single
+  # source of truth and is mirrored by config.yaml.example. Set to true only if
+  # you want to add/edit models from the Admin UI instead.
+  store_model_in_db: false

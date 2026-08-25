@@ -77,18 +77,19 @@ model_list:
 # -----------------------------------------------------------------------------
 # LiteLLM Settings
 # -----------------------------------------------------------------------------
-# master_key        — required by LiteLLM internals; set via LITELLM_MASTER_KEY
-# drop_params       — silently drop unsupported params instead of erroring
-# modify_params     — allow callbacks to modify request params
-# callbacks         — custom callback that handles token rotation, header
-#                     stripping, and thinking-block cleanup
+# drop_params             — silently drop unsupported params instead of erroring
+# modify_params           — allow callbacks to modify request params
+# turn_off_message_logging — never persist prompt/response bodies
+# callbacks               — custom callback that handles token rotation, header
+#                           stripping, and thinking-block cleanup
+#
+# NOTE: master_key and disable_spend_logs are NOT read from here — LiteLLM reads
+# both from `general_settings` (see the bottom of this file).
 # -----------------------------------------------------------------------------
 litellm_settings:
-  master_key: os.environ/LITELLM_MASTER_KEY
   drop_params: true
   modify_params: true
   turn_off_message_logging: true
-  disable_spend_logs: true
   callbacks:
     - request_transformer.request_transformer
 
@@ -109,10 +110,19 @@ router_settings:
 # -----------------------------------------------------------------------------
 # General Settings
 # -----------------------------------------------------------------------------
-# custom_auth — points to the static token auth handler in custom_auth.py.
-#               Requires PROXY_STATIC_TOKEN env var to be set.
-# allow_requests_on_db_unavailable — keeps the proxy running without a database
+# Authentication is LiteLLM's native, database-backed auth:
+#   - master_key  = Admin UI password + root credential for /key/* management
+#   - virtual keys (sk-...) are minted per teammate via the UI or /key/generate
+# There is no custom_auth handler and no shared static token any more.
+#
+# master_key                       — LiteLLM reads it from general_settings (or the
+#                                    LITELLM_MASTER_KEY env var), NOT litellm_settings
+# allow_requests_on_db_unavailable — keep serving traffic if Postgres is down
+# disable_spend_logs               — false so the UI Usage/Logs pages populate
+# store_model_in_db                — false: models live in this file, not the DB
 # -----------------------------------------------------------------------------
 general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
   allow_requests_on_db_unavailable: true
-  custom_auth: custom_auth.static_token_auth
+  disable_spend_logs: false
+  store_model_in_db: false

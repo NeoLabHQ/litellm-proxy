@@ -46,8 +46,8 @@ Usage:
         CLAUDE_OAUTH_TOKENS=sk-ant-oat-token1,sk-ant-oat-token2,sk-ant-oat-token3
         CLAUDE_TOKEN_MODE=rotate  # or "passthrough"
 
-Static token authentication is handled separately via custom_auth.py
-(configured as general_settings.custom_auth in config.yaml).
+Authentication is NOT handled here. The proxy uses LiteLLM's native,
+database-backed auth (master key + virtual keys); see README.md.
 """
 
 import os
