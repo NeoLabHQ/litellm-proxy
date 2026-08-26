@@ -1,35 +1,35 @@
 model_list:
   # GLM models via ZAI
-  - model_name: glm
-    litellm_params:
-      model: anthropic/glm-5
-      api_key: os.environ/ZAI_API_KEY
-      api_base: https://api.z.ai/api/anthropic
-      merge_reasoning_content_in_choices: true
+  # - model_name: glm
+  #   litellm_params:
+  #     model: anthropic/glm-5
+  #     api_key: os.environ/ZAI_API_KEY
+  #     api_base: https://api.z.ai/api/anthropic
+  #     merge_reasoning_content_in_choices: true
 
-  - model_name: glm-fast
-    litellm_params:
-      model: anthropic/glm-5-air
-      api_key: os.environ/ZAI_API_KEY
-      api_base: https://api.z.ai/api/anthropic
-      merge_reasoning_content_in_choices: true
+  # - model_name: glm-fast
+  #   litellm_params:
+  #     model: anthropic/glm-5-air
+  #     api_key: os.environ/ZAI_API_KEY
+  #     api_base: https://api.z.ai/api/anthropic
+  #     merge_reasoning_content_in_choices: true
 
   # OpenRouter models
-  - model_name: openrouter
-    litellm_params:
-      model: openai/qwen/qwen3.6-plus:free
-      api_key: os.environ/OPENROUTER_API_KEY
-      api_base: https://openrouter.ai/api/v1
-      merge_reasoning_content_in_choices: true
+  # - model_name: openrouter
+  #   litellm_params:
+  #     model: openai/qwen/qwen3.6-plus:free
+  #     api_key: os.environ/OPENROUTER_API_KEY
+  #     api_base: https://openrouter.ai/api/v1
+  #     merge_reasoning_content_in_choices: true
 
   # Kimi K2.5 models via Anthropic-compatible API
-  - model_name: kimi
-    litellm_params:
-      model: anthropic/kimi-for-coding
-      api_key: os.environ/KIMI_API_KEY
-      api_base: https://api.kimi.com/coding
-      extra_headers:
-        x-api-key: os.environ/KIMI_API_KEY
+  # - model_name: kimi
+  #   litellm_params:
+  #     model: anthropic/kimi-for-coding
+  #     api_key: os.environ/KIMI_API_KEY
+  #     api_base: https://api.kimi.com/coding
+  #     extra_headers:
+  #       x-api-key: os.environ/KIMI_API_KEY
 
   # Claude models via Claude Code OAuth (wildcard - all other Anthropic models)
   - model_name: anthropic/*
@@ -46,12 +46,18 @@ litellm_settings:
     - request_transformer.request_transformer
 
 router_settings:
-  fallbacks:
-    - "claude-*": ["glm"]
-    - "claude-*-*": ["glm"]
-    - "anthropic/*": ["glm"]
-    - "anthropic/claude-haiku-*": ["glm-fast"]
+#   fallbacks:
+#     - "claude-*": ["glm"]
+#     - "claude-*-*": ["glm"]
+#     - "anthropic/*": ["glm"]
+#     - "anthropic/claude-haiku-*": ["glm-fast"]
+  disable_cooldowns: true
+  enable_pre_call_checks: false
 
 general_settings:
   allow_requests_on_db_unavailable: true
   custom_auth: custom_auth.static_token_auth
+
+  # IMPORTANT: null = disabled
+  max_parallel_requests: null
+  global_max_parallel_requests: null
