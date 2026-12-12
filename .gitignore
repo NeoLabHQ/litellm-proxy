@@ -2,3 +2,5 @@
 config.yaml
 .idea/
 .specs/scratchpad/
+
+.sandbox-gitcommon
