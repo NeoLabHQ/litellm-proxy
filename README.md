@@ -10,42 +10,44 @@ A [LiteLLM](https://github.com/BerriAI/litellm) proxy with a custom request tran
 
 ## Quick Start
 
+### Local Development
+
 1. Configure environment:
    ```bash
    cp .env.example .env
-   cp config.yaml.example config.yaml
    ```
-   Edit `.env` and fill in your API keys:
-   ```env
-   ZAI_API_KEY=...
-   KIMI_API_KEY=...
-   OPENROUTER_API_KEY=...
-   CLAUDE_OAUTH_TOKENS=sk-ant-oat-token1,sk-ant-oat-token2
-   PROXY_STATIC_TOKEN=...
-   LITELLM_MASTER_KEY=...
-   ```
-   Generate tokens: `openssl rand -hex 32`
+   Edit `.env` and set `LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY` and `CLAUDE_OAUTH_TOKENS`.
+   Generate keys: `echo "sk-$(openssl rand -hex 32)"`
 
-2. Customize `config.yaml` for your deployment (add/remove models, adjust fallbacks).
-
-3. Start the proxy:
-
-   **Docker** (recommended for most setups):
+2. Start the proxy with a bundled Postgres:
    ```bash
-   docker compose up -d
+   docker compose up -d --build
    ```
 
-   **Bare metal** (for low-disk servers, no Docker needed):
+3. Open http://localhost:4000/ui, log in with the master key, add providers and issue user keys.
+
+### Deploy to Fly.io
+
+1. Create the app from the existing `fly.toml` (set `app` and `primary_region` first):
    ```bash
-   sudo ./install.sh
+   fly launch --no-deploy
    ```
-   Installs litellm via pip, creates a systemd service on port 4000. Files are symlinked from the repo.
-   
-   To update after code changes: `git pull && sudo ./install.sh` (detects existing install, just restarts).
-   
-   To check logs: `journalctl -u litellm-proxy -f`
-   
-   To remove: `sudo ./install.sh --uninstall`
+2. Create a Managed Postgres cluster and attach it (sets the `DATABASE_URL` secret):
+   ```bash
+   fly mpg create --name litellm-db --region <region>
+   fly mpg attach <cluster-id> -a <app>
+   ```
+   Use the **direct** connection URL (the default on the Developer plan), not the PgBouncer pooled one — Prisma's prepared statements break under transaction pooling.
+3. Set secrets:
+   ```bash
+   fly secrets set LITELLM_MASTER_KEY=sk-... LITELLM_SALT_KEY=sk-... CLAUDE_OAUTH_TOKENS=sk-ant-oat-...,sk-ant-oat-...
+   ```
+   `LITELLM_SALT_KEY` encrypts provider credentials stored in the database — set it once and never change it.
+4. Deploy:
+   ```bash
+   fly deploy
+   ```
+5. Open `https://<app>.fly.dev/ui`, log in with the master key, add providers (Models) and issue user keys (Virtual Keys).
 
 ## Claude Code Client Setup
 
@@ -54,18 +56,18 @@ Add to your Claude Code settings (`~/.claude/settings.json` or per-project `.cla
 ```json
 {
   "env": {
-    "ANTHROPIC_BASE_URL": "http://your-server:4000",
+    "ANTHROPIC_BASE_URL": "https://<app>.fly.dev",
+    "ANTHROPIC_AUTH_TOKEN": "sk-<your user key>",
     "ANTHROPIC_MODEL": "glm",
-    "ANTHROPIC_CUSTOM_HEADERS": "x-litellm-api-key: YOUR_PROXY_STATIC_TOKEN",
     "API_TIMEOUT_MS": "3000000",
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"
   }
 }
 ```
 
-- `ANTHROPIC_BASE_URL` — point to your proxy instance
-- `ANTHROPIC_MODEL` — the model alias from your `config.yaml` (e.g., `glm`, `kimi`, `openrouter`)
-- `ANTHROPIC_CUSTOM_HEADERS` — passes the static auth token; the format is `x-litellm-api-key: YOUR_PROXY_STATIC_TOKEN` (no "Bearer" prefix)
+- `ANTHROPIC_BASE_URL` — point to your proxy instance (`http://localhost:4000` for local development)
+- `ANTHROPIC_AUTH_TOKEN` — your personal virtual key issued in the Admin UI (sent as `Authorization: Bearer ...`)
+- `ANTHROPIC_MODEL` — optional; a model name added in the Admin UI (e.g., `glm`, `kimi`, `openrouter`). Omit to use Claude models.
 - `API_TIMEOUT_MS` — request timeout in milliseconds (useful for slow models)
 - `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` — disables telemetry and non-essential network requests
 
@@ -91,11 +93,9 @@ The proxy includes `request_transformer.py` — a custom LiteLLM callback that s
 
 4. **Thinking Block Removal (Responses)** — OpenRouter returns reasoning/thinking blocks that would pollute the conversation cache. The transformer strips them from responses at the source.
 
-### Static Token Authentication
+### Authentication
 
-`custom_auth.py` provides lightweight authentication without a database. Set the `PROXY_STATIC_TOKEN` env var and all requests must include a matching token via the `x-litellm-api-key` header. If `PROXY_STATIC_TOKEN` is not set, all requests are allowed.
-
-This is the "light mode" — no database required. For per-user tokens and usage tracking, you can optionally configure LiteLLM's built-in database-backed auth instead.
+The proxy uses LiteLLM's built-in virtual keys, stored in Postgres. The master key (`LITELLM_MASTER_KEY`) is the admin credential: it logs into the Admin UI at `/ui` and issues per-user `sk-...` keys. Every request must carry a valid key; spend is tracked per key (prompts and responses are not stored). If the database is unreachable, requests are rejected rather than let through unauthenticated.
 
 ### Claude OAuth Token Rotation
 
@@ -107,48 +107,21 @@ If your team uses multiple Claude Code Link sessions, you can pool the OAuth tok
 
 This allows the team to share Claude API capacity across multiple live sessions.
 
-### Token Mode Control
-
-By default, the proxy rotates tokens from the `CLAUDE_OAUTH_TOKENS` pool for all Claude requests. You can switch to **passthrough** mode where each client's own session token is forwarded to Claude API as-is.
-
-**Global setting** (env var):
-```env
-CLAUDE_TOKEN_MODE=passthrough   # or "rotate" (default)
-```
-
-**Per-request override** (header): clients can override the global mode by adding `x-claude-token-mode` to their custom headers:
-```json
-{
-  "env": {
-    "ANTHROPIC_CUSTOM_HEADERS": "x-litellm-api-key: YOUR_TOKEN, x-claude-token-mode: passthrough"
-  }
-}
-```
-
-| Mode | Behavior |
-|------|----------|
-| `rotate` | Server picks next token from `CLAUDE_OAUTH_TOKENS` pool (default) |
-| `passthrough` | Client's own Authorization token is forwarded to Claude API |
-
-If mode is `rotate` but no tokens are configured in `CLAUDE_OAUTH_TOKENS`, the proxy automatically falls back to passthrough.
-
 ### Provider Switching
 
-The proxy routes requests to different providers based on the model name. Supported models are configured in `config.yaml`:
+The proxy routes requests to different providers based on the model name. `config.yaml` only defines the Claude wildcard; other providers and fallbacks are added in the Admin UI and stored in Postgres (`store_model_in_db`), so they are routable without a restart. The commented blocks in `config.yaml` show reference values:
 
 | Model | Provider | Description |
 |-------|----------|-------------|
-| `glm` | ZAI API | GLM-5 |
-| `glm-fast` | ZAI API | GLM-5-AIR (faster) |
-| `kimi` | Kimi API | Kimi-for-coding |
-| `openrouter` | OpenRouter | Qwen 3.6 Plus (free) |
-| `anthropic/*` | Anthropic | All Claude models via OAuth wildcard |
-
-Fallbacks: `anthropic/*` -> `glm`, `anthropic/claude-haiku-*` -> `glm-fast`
+| `anthropic/*` | Anthropic | All Claude models via OAuth wildcard (`config.yaml`) |
+| `glm` | ZAI API | GLM-5 (add via UI) |
+| `glm-fast` | ZAI API | GLM-5-AIR, faster (add via UI) |
+| `kimi` | Kimi API | Kimi-for-coding (add via UI) |
+| `openrouter` | OpenRouter | Qwen 3.6 Plus, free (add via UI) |
 
 ## Configuration
 
-- **`config.yaml`** — Model routing, fallbacks, and LiteLLM settings. Customized per deployment; see `config.yaml.example` for the reference configuration.
-- **`.env`** — API keys and tokens. See `.env.example` for all required variables.
+- **`config.yaml`** — Claude wildcard model and LiteLLM settings. Committed and baked into the image.
+- **`.env`** — Secrets and database URL for local development. See `.env.example` for all variables.
 - **`request_transformer.py`** — Request/response transformation callback.
-- **`custom_auth.py`** — Static token authentication handler.
+- **`fly.toml`** — Fly.io deployment config.

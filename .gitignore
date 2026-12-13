@@ -1,4 +1,8 @@
 .env
-config.yaml
 .idea/
 .specs/scratchpad/
+
+.sandbox-gitcommon
+.specs/scratchpad/*.md
+.specs/analysis/*.md
+.specs/reports/*.md

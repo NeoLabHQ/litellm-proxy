@@ -1,57 +1,66 @@
 model_list:
-  # GLM models via ZAI
-  - model_name: glm
-    litellm_params:
-      model: anthropic/glm-5
-      api_key: os.environ/ZAI_API_KEY
-      api_base: https://api.z.ai/api/anthropic
-      merge_reasoning_content_in_choices: true
-
-  - model_name: glm-fast
-    litellm_params:
-      model: anthropic/glm-5-air
-      api_key: os.environ/ZAI_API_KEY
-      api_base: https://api.z.ai/api/anthropic
-      merge_reasoning_content_in_choices: true
-
-  # OpenRouter models
-  - model_name: openrouter
-    litellm_params:
-      model: openai/qwen/qwen3.6-plus:free
-      api_key: os.environ/OPENROUTER_API_KEY
-      api_base: https://openrouter.ai/api/v1
-      merge_reasoning_content_in_choices: true
-
-  # Kimi K2.5 models via Anthropic-compatible API
-  - model_name: kimi
-    litellm_params:
-      model: anthropic/kimi-for-coding
-      api_key: os.environ/KIMI_API_KEY
-      api_base: https://api.kimi.com/coding
-      extra_headers:
-        x-api-key: os.environ/KIMI_API_KEY
-
-  # Claude models via Claude Code OAuth (wildcard - all other Anthropic models)
+  # Claude models via Claude Code OAuth (wildcard - all Anthropic models)
   - model_name: anthropic/*
     litellm_params:
       model: anthropic/*
 
+  # Other providers are added in the Admin UI (/ui -> Models), stored in Postgres
+  # (store_model_in_db). The commented blocks below are reference values for the UI form.
+
+  # GLM models via ZAI
+  # - model_name: glm
+  #   litellm_params:
+  #     model: anthropic/glm-5
+  #     api_key: <ZAI API key>
+  #     api_base: https://api.z.ai/api/anthropic
+  #     merge_reasoning_content_in_choices: true
+
+  # - model_name: glm-fast
+  #   litellm_params:
+  #     model: anthropic/glm-5-air
+  #     api_key: <ZAI API key>
+  #     api_base: https://api.z.ai/api/anthropic
+  #     merge_reasoning_content_in_choices: true
+
+  # OpenRouter models
+  # - model_name: openrouter
+  #   litellm_params:
+  #     model: openai/qwen/qwen3.6-plus:free
+  #     api_key: <OpenRouter API key>
+  #     api_base: https://openrouter.ai/api/v1
+  #     merge_reasoning_content_in_choices: true
+
+  # Kimi K2.5 models via Anthropic-compatible API
+  # - model_name: kimi
+  #   litellm_params:
+  #     model: anthropic/kimi-for-coding
+  #     api_key: <Kimi API key>
+  #     api_base: https://api.kimi.com/coding
+  #     extra_headers:
+  #       x-api-key: <Kimi API key>
+
 litellm_settings:
-  master_key: os.environ/LITELLM_MASTER_KEY
   drop_params: true
   modify_params: true
+  # Spend is tracked per key, but prompts/responses are never stored
   turn_off_message_logging: true
-  disable_spend_logs: true
   callbacks:
     - request_transformer.request_transformer
 
 router_settings:
-  fallbacks:
-    - "claude-*": ["glm"]
-    - "claude-*-*": ["glm"]
-    - "anthropic/*": ["glm"]
-    - "anthropic/claude-haiku-*": ["glm-fast"]
+  # Fallbacks (e.g. "anthropic/*" -> "glm") are configured in the Admin UI
+  # once the target models exist there.
+  disable_cooldowns: true
+  enable_pre_call_checks: false
 
 general_settings:
-  allow_requests_on_db_unavailable: true
-  custom_auth: custom_auth.static_token_auth
+  # Admin key: logs into /ui and issues per-user virtual keys (stored in Postgres)
+  master_key: os.environ/LITELLM_MASTER_KEY
+  disable_spend_logs: false
+
+  # Models and fallbacks added in the Admin UI are persisted in Postgres
+  store_model_in_db: true
+
+  # IMPORTANT: null = disabled
+  max_parallel_requests: null
+  global_max_parallel_requests: null
