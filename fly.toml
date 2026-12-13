@@ -1,0 +1,33 @@
+# Fly.io deployment — see README "Deploy to Fly.io".
+# Set `app` and `primary_region` before the first deploy.
+# Secrets (LITELLM_MASTER_KEY, LITELLM_SALT_KEY, CLAUDE_OAUTH_TOKENS, DATABASE_URL)
+# are set with `fly secrets set` / `fly mpg attach`, never here.
+
+primary_region = "ams"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  CLAUDE_TOKEN_MODE = "rotate"
+
+[http_service]
+  internal_port = 4000
+  force_https = true
+  # Keep the single machine always on: auto-stop would cut long streaming responses
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health/liveliness"
+    interval = "30s"
+    timeout = "5s"
+    # Prisma migrations run on startup before the server answers
+    grace_period = "60s"
+
+[[vm]]
+  memory = "1gb"
+  cpu_kind = 'shared'
+  cpus = 2

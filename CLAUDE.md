@@ -5,54 +5,52 @@ LiteLLM proxy for Claude Code — routes Anthropic API calls to alternative prov
 ## Project Structure
 
 ```
-config.yaml.example       # Reference config — copy to config.yaml
 .env.example               # Reference env — copy to .env
-config.yaml                # Active config (gitignored)
-.env                       # Active secrets (gitignored)
-custom_auth.py             # Static token auth handler
+.env                       # Active secrets for local dev (gitignored)
+config.yaml                # LiteLLM config (committed, baked into the image)
 request_transformer.py     # Request/response transformation callback
-Dockerfile                 # Docker deployment (litellm v1.83.7)
-docker-compose.yml         # Docker orchestration
-install.sh                 # Bare-metal installer (pip + systemd)
+Dockerfile                 # The deployment image (litellm v1.83.7)
+fly.toml                   # Fly.io deployment config
+docker-compose.yml         # Local development only (LiteLLM + Postgres)
 ```
 
 ## Deployment
 
-### Docker (default)
+### Fly.io (production)
+
+```bash
+fly deploy
+```
+
+Builds the image from `Dockerfile` and deploys a single always-on machine. Postgres is a Fly Managed Postgres cluster attached with `fly mpg attach` (direct URL, not PgBouncer). Secrets go through `fly secrets set`. See README "Deploy to Fly.io" for first-time setup.
+
+### Docker Compose (local development)
 
 ```bash
 docker compose up -d --build
 ```
 
-Rebuilds the image and restarts. Config files are bind-mounted read-only.
-
-### Bare Metal (low-disk servers)
-
-```bash
-sudo ./install.sh              # Install (first run) or restart (subsequent runs)
-sudo ./install.sh --uninstall  # Remove everything
-```
-
-Installs litellm via pip in a venv at `/opt/litellm-proxy/`, runs as a systemd service on port 4000. Files are symlinked from the repo — no copying.
+Starts LiteLLM and a bundled Postgres. `config.yaml` and `request_transformer.py` are bind-mounted read-only.
 
 ## Update Workflow
 
-After making changes to `request_transformer.py`, `custom_auth.py`, or `config.yaml`:
+After making changes to `request_transformer.py` or `config.yaml`:
 
-- **Docker:** `docker compose up -d` (bind-mounted files, restart picks up changes)
-- **Bare metal:** `git pull && sudo ./install.sh` (files are symlinked, script detects existing install and just restarts)
+- **Local:** `docker compose restart litellm` (bind-mounted files, restart picks up changes)
+- **Fly.io:** `fly deploy` (files are baked into the image)
+
+Models, fallbacks and user keys are managed in the Admin UI (`/ui`) — no redeploy needed.
 
 ## Version Pinning
 
-LiteLLM version is pinned in both deployment methods:
-- `Dockerfile`: image tag `main-v1.83.7-stable`
-- `install.sh`: pip install `litellm[proxy]==1.83.7`
-
-Keep these in sync when upgrading.
+LiteLLM version is pinned in `Dockerfile`: image tag `main-v1.83.7-stable`.
 
 ## Key Design Decisions
 
-- No database — `allow_requests_on_db_unavailable: true` in config
-- Static token auth via `PROXY_STATIC_TOKEN` env var (no per-user keys)
+- Postgres-backed virtual keys — master key is admin (UI login, issues keys), per-user `sk-...` keys authenticate requests; spend tracked per key, prompts/responses not stored
+- Fail closed — no `allow_requests_on_db_unavailable`; requests are rejected when the DB is unreachable
+- `config.yaml` holds only the `anthropic/*` wildcard; other providers and fallbacks are added in the UI (`store_model_in_db: true`)
+- `LITELLM_SALT_KEY` encrypts UI-stored provider credentials — never change it once set
+- Fly.io deploy: single always-on machine (no auto-stop cutting streams, no concurrent startup migrations)
 - Token rotation pool via `CLAUDE_OAUTH_TOKENS` with automatic cooldown on 429s
 - Tool schema flattening for Anthropic API compatibility (oneOf/allOf/anyOf)
