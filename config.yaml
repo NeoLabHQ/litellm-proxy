@@ -46,6 +46,8 @@ litellm_settings:
   turn_off_message_logging: true
   callbacks:
     - request_transformer.request_transformer
+    # Invitation/key emails via Resend (needs RESEND_API_KEY, see README "Inviting users")
+    - resend_email
 
 router_settings:
   # Fallbacks (e.g. "anthropic/*" -> "glm") are configured in the Admin UI
