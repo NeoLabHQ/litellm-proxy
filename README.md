@@ -125,3 +125,19 @@ The proxy routes requests to different providers based on the model name. `confi
 - **`.env`** — Secrets and database URL for local development. See `.env.example` for all variables.
 - **`request_transformer.py`** — Request/response transformation callback.
 - **`fly.toml`** — Fly.io deployment config.
+
+## Inviting Users (Email via Resend)
+
+To invite other users from the Admin UI by email, enable the `resend_email` callback (already in `config.yaml`) and configure [Resend](https://resend.com):
+
+1. Create a Resend account, verify your sending domain and create an API key.
+2. Set these variables:
+   - `RESEND_API_KEY` — the Resend API key
+   - `PROXY_BASE_URL` — public URL of the proxy (e.g. `https://<app>.fly.dev`), used for links in emails; defaults to `http://0.0.0.0:4000`
+   - `RESEND_FROM_EMAIL` — the From address, on the verified domain (`SMTP_SENDER_EMAIL` is only used for SMTP, not Resend)
+3. Apply them:
+   - Fly.io: `fly secrets set RESEND_API_KEY=re_... PROXY_BASE_URL=https://<app>.fly.dev RESEND_FROM_EMAIL=litellm@yourdomain.com`, then `fly deploy` (`config.yaml` is baked into the image)
+   - Local: add them to `.env`, then `docker compose up -d` (restart alone does not reload `.env`)
+4. In the Admin UI, choose which events send email under Email Settings. For the key-created email, enable "Send Email" in the key's Advanced Settings.
+
+Emails include the API key unless `EMAIL_INCLUDE_API_KEY=false`.
