@@ -3,31 +3,30 @@
 # Secrets (LITELLM_MASTER_KEY, LITELLM_SALT_KEY, CLAUDE_OAUTH_TOKENS, DATABASE_URL)
 # are set with `fly secrets set` / `fly mpg attach`, never here.
 
-primary_region = "ams"
+# app = 'litellm-proxy'
+primary_region = 'fra'
 
 [build]
-  dockerfile = "Dockerfile"
+  dockerfile = 'Dockerfile'
 
 [env]
-  CLAUDE_TOKEN_MODE = "rotate"
+  CLAUDE_TOKEN_MODE = 'rotate'
 
 [http_service]
   internal_port = 4000
   force_https = true
-  # Keep the single machine always on: auto-stop would cut long streaming responses
-  auto_stop_machines = "suspend"
+  auto_stop_machines = 'suspend'
   auto_start_machines = true
   min_machines_running = 0
 
   [[http_service.checks]]
-    method = "GET"
-    path = "/health/liveliness"
-    interval = "30s"
-    timeout = "5s"
-    # Prisma migrations run on startup before the server answers
-    grace_period = "60s"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '1m0s'
+    method = 'GET'
+    path = '/health/liveliness'
 
 [[vm]]
-  memory = "1gb"
-  cpu_kind = 'shared'
+  memory = '2gb'
   cpus = 2
+  memory_mb = 2048
