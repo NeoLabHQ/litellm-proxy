@@ -1,4 +1,4 @@
-FROM ghcr.io/berriai/litellm:main-v1.83.7-stable
+FROM ghcr.io/berriai/litellm:latest
 
 WORKDIR /app
 
