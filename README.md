@@ -58,7 +58,6 @@ Add to your Claude Code settings (`~/.claude/settings.json` or per-project `.cla
   "env": {
     "ANTHROPIC_BASE_URL": "https://<app>.fly.dev",
     "ANTHROPIC_AUTH_TOKEN": "sk-<your user key>",
-    "ANTHROPIC_MODEL": "glm",
     "API_TIMEOUT_MS": "3000000",
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"
   }
