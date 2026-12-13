@@ -9,6 +9,11 @@ primary_region = 'fra'
 [build]
   dockerfile = 'Dockerfile'
 
+[deploy]
+  # Stop the old machine before the new one boots — never two instances
+  # running startup migrations against the same database.
+  strategy = 'rolling'
+
 [env]
   CLAUDE_TOKEN_MODE = 'rotate'
 
